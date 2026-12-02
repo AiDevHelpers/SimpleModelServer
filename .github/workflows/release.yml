@@ -36,7 +36,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $files = Get-ChildItem build/dist/installer -File | Where-Object { $_.Extension -in '.exe', '.sha256' } | ForEach-Object { $_.FullName }
-          if ($files.Count -lt 2) { throw "Expected the installer and its .sha256, found $($files.Count) file(s)." }
+          # build-installer.ps1 writes SHA256SUMS.txt next to the installer; the release carries both.
+          $files = Get-ChildItem build/dist/installer -File | Where-Object { $_.Name -like 'SimpleModelServer-Setup-*.exe' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object { $_.FullName }
+          if ($files.Count -lt 2) { throw "Expected the installer and SHA256SUMS.txt, found $($files.Count) file(s)." }
           gh release create "${{ github.ref_name }}" @files --title "${{ github.ref_name }}" --generate-notes
 
