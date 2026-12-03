@@ -131,6 +131,22 @@ const
   UrlAclDefaultPort = '11435';
   ServiceDescription = 'Manages the local Ollama instance and exposes a draft-pair router for AI coding tools.';
   MsiUninstallKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall';
+  GroupName = 'AiDevTools';
+
+var
+  AddUserPage: TInputOptionWizardPage;
+
+{ Asks whether the account running setup joins the AiDevTools group. The first choice is the default. }
+procedure InitializeWizard();
+begin
+  AddUserPage := CreateInputOptionPage(wpSelectComponents, 'Service access',
+    'Control Simple Model Server without UAC',
+    'The AiDevTools group can start, stop, restart and reconfigure the service. Add the current user to it?', True, False);
+  AddUserPage.Add('Yes: add ' + GetEnv('USERDOMAIN') + '\' + GetUserNameString() + ' to the AiDevTools group');
+  AddUserPage.Add('No: do not add the user');
+  AddUserPage.Values[0] := True;
+end;
+
 
 function RunQuiet(const Program_, Params: String): Integer;
 var
@@ -240,26 +256,33 @@ begin
 end;
 
 { The SID of the account running setup, read from whoami, or '' when it cannot be read. }
-function CurrentUserSid(): String;
+{ SID of the AiDevTools local group, or '' when it cannot be read. }
+function GroupSid(): String;
 var
   OutFile: String;
   Raw: AnsiString;
-  P: Integer;
-  S: String;
 begin
   Result := '';
-  OutFile := ExpandConstant('{tmp}\sms-sid.txt');
-  if RunQuiet(ExpandConstant('{sys}\cmd.exe'), '/c whoami /user /fo csv /nh > "' + OutFile + '"') <> 0 then
+  OutFile := ExpandConstant('{tmp}\sms-group-sid.txt');
+  if RunQuiet(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -Command "(New-Object System.Security.Principal.NTAccount(''' + GroupName + ''')).Translate([System.Security.Principal.SecurityIdentifier]).Value | Out-File -Encoding ascii -FilePath ''' + OutFile + '''"') <> 0 then
     exit;
   if not LoadStringFromFile(OutFile, Raw) then
     exit;
   DeleteFile(OutFile);
-  S := String(Raw);
-  P := Pos('S-1-', S);
-  if P = 0 then
-    exit;
-  Result := Copy(S, P, Length(S));
-  Result := Copy(Result, 1, Pos('"', Result) - 1);
+  Result := Trim(String(Raw));
+end;
+
+{ Creates the AiDevTools group if it is missing. The error when it already exists is ignored. }
+procedure EnsureGroup();
+begin
+  NetExe('localgroup ' + GroupName + ' /add');
+end;
+
+{ Adds the account that ran setup to the group. The error when it is already a member is ignored. }
+procedure AddCurrentUserToGroup();
+begin
+  NetExe('localgroup ' + GroupName + ' "' + GetEnv('USERDOMAIN') + '\' + GetUserNameString() + '" /add');
 end;
 
 { The service's security descriptor (SDDL, its D: part), or '' when it cannot be read. }
@@ -287,14 +310,14 @@ begin
   Result := Copy(S, P, Q - P);
 end;
 
-{ Lets the account that ran setup start, stop, restart and reconfigure this service without UAC, the same
-  grant the AiDevHelpers installer gives. The grant is that account's SID only; uninstall removes the service with it. }
+{ Lets the AiDevTools group start, stop, restart and reconfigure this service without UAC. Members are added on the
+  setup page; uninstall removes the service and the grant with it. }
 procedure GrantServiceControl();
 var
   Sid, Sddl, Updated: String;
   I: Integer;
 begin
-  Sid := CurrentUserSid();
+  Sid := GroupSid();
   Sddl := ServiceSddl();
   if (Sid = '') or (Sddl = '') then
     exit;
@@ -320,6 +343,9 @@ begin
   Sc('description ' + ServiceName + ' "' + ServiceDescription + '"');
   { Same schedule as the WiX package: restart after 5s, 10s, then 30s; failure counter resets daily. }
   Sc('failure ' + ServiceName + ' reset= 86400 actions= restart/5000/restart/10000/restart/30000');
+  EnsureGroup();
+  if AddUserPage.Values[0] then
+    AddCurrentUserToGroup();
   GrantServiceControl();
 end;
 
