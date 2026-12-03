@@ -239,6 +239,73 @@ begin
     NetExe('stop ' + ServiceName + ' /y');
 end;
 
+{ The SID of the account running setup, read from whoami, or '' when it cannot be read. }
+function CurrentUserSid(): String;
+var
+  OutFile: String;
+  Raw: AnsiString;
+  P: Integer;
+  S: String;
+begin
+  Result := '';
+  OutFile := ExpandConstant('{tmp}\sms-sid.txt');
+  if RunQuiet(ExpandConstant('{sys}\cmd.exe'), '/c whoami /user /fo csv /nh > "' + OutFile + '"') <> 0 then
+    exit;
+  if not LoadStringFromFile(OutFile, Raw) then
+    exit;
+  DeleteFile(OutFile);
+  S := String(Raw);
+  P := Pos('S-1-', S);
+  if P = 0 then
+    exit;
+  Result := Copy(S, P, Length(S));
+  Result := Copy(Result, 1, Pos('"', Result) - 1);
+end;
+
+{ The service's security descriptor (SDDL, its D: part), or '' when it cannot be read. }
+function ServiceSddl(): String;
+var
+  OutFile: String;
+  Raw: AnsiString;
+  P, Q: Integer;
+  S: String;
+begin
+  Result := '';
+  OutFile := ExpandConstant('{tmp}\sms-sddl.txt');
+  if RunQuiet(ExpandConstant('{sys}\cmd.exe'), '/c sc sdshow ' + ServiceName + ' > "' + OutFile + '"') <> 0 then
+    exit;
+  if not LoadStringFromFile(OutFile, Raw) then
+    exit;
+  DeleteFile(OutFile);
+  S := String(Raw);
+  P := Pos('D:', S);
+  if P = 0 then
+    exit;
+  Q := P;
+  while (Q <= Length(S)) and (S[Q] > ' ') do
+    Q := Q + 1;
+  Result := Copy(S, P, Q - P);
+end;
+
+{ Lets the account that ran setup start, stop, restart and reconfigure this service without UAC, the same
+  grant the AiDevHelpers installer gives. The grant is that account's SID only; uninstall removes the service with it. }
+procedure GrantServiceControl();
+var
+  Sid, Sddl, Updated: String;
+  I: Integer;
+begin
+  Sid := CurrentUserSid();
+  Sddl := ServiceSddl();
+  if (Sid = '') or (Sddl = '') then
+    exit;
+  I := Pos('S:(', Sddl);
+  if I > 0 then
+    Updated := Copy(Sddl, 1, I - 1) + '(A;;RPWPDCLCCCLORC;;;' + Sid + ')' + Copy(Sddl, I, Length(Sddl))
+  else
+    Updated := Sddl + '(A;;RPWPDCLCCCLORC;;;' + Sid + ')';
+  Sc('sdset ' + ServiceName + ' ' + Updated);
+end;
+
 procedure ConfigureService();
 var
   ExePath, BinPath: String;
@@ -253,6 +320,7 @@ begin
   Sc('description ' + ServiceName + ' "' + ServiceDescription + '"');
   { Same schedule as the WiX package: restart after 5s, 10s, then 30s; failure counter resets daily. }
   Sc('failure ' + ServiceName + ' reset= 86400 actions= restart/5000/restart/10000/restart/30000');
+  GrantServiceControl();
 end;
 
 function MsiInstallPresent(): Boolean;
