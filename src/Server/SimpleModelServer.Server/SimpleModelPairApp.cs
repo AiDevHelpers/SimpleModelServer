@@ -1,5 +1,6 @@
 using SimpleModelServer.Common.Infrastructure;
 using SimpleModelServer.Common.Interfaces;
+using SimpleModelServer.Config;
 using SimpleModelServer.Contracts.Dtos.Providers;
 using SimpleModelServer.Contracts.Providers;
 using SimpleModelServer.Contracts.Utilities;
@@ -166,7 +167,8 @@ internal sealed partial class SimpleModelPairApp : IDisposable
 		IConfigurationUpdater configurationUpdater = new ConfigurationUpdater(configurationManager);
 		IAdminAuthenticationService adminAuthenticationService = new AdminAuthenticationService(config);
 		var reloadCoordinator = new ModelReloadCoordinator(process, health, logger, TimeSpan.FromSeconds(5));
-		var admin = new AdminEndpointHandler(config, logger, configurationManager, configurationUpdater, adminAuthenticationService, reloadCoordinator, mcpUpstreamRegistry);
+		var agentSettingsFile = new AgentSettingsFile(options.ConfigPath ?? DefaultConfig.LoaderConfigPath());
+		var admin = new AdminEndpointHandler(config, logger, configurationManager, configurationUpdater, adminAuthenticationService, reloadCoordinator, mcpUpstreamRegistry, agentSettingsFile);
 
 		router = new RouterHttpServer(config, logger, process, health, generation, agentTypeResolver, http, () => HardwareSettings, () => CurrentAgentType, ollamaHelpers, systemInfoService, admin, reloadCoordinator, mcpUpstreamRegistry);
 		mdns = new MdnsAdvertiser(
