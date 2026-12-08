@@ -25,7 +25,8 @@ internal sealed partial class AdminEndpointHandler(
 	IConfigurationUpdater configurationUpdater,
 	IAdminAuthenticationService adminAuthenticationService,
 	ModelReloadCoordinator reloadCoordinator,
-	McpUpstreamRegistry mcpUpstreamRegistry)
+	McpUpstreamRegistry mcpUpstreamRegistry,
+	AgentSettingsFile? agentSettingsFile = null)
 {
 	[LoggerMessage(Level = LogLevel.Warning, Message = "[ADMIN] [GET] /admin/config — unauthorized access attempt from {RemoteAddress}")]
 	private static partial void LogAdminGetConfigUnauthorized(ILogger logger, string remoteAddress);
