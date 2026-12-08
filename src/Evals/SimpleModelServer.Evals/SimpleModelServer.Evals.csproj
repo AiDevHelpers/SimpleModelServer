@@ -24,6 +24,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Update="Nerdbank.GitVersioning" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- CodeBlockExtractor, AssertionChecker, and report serialization are exercised directly by
          SimpleModelServer.Evals.Tests without a live server; the runner classes that hit HTTP are not
          made internal-only since nothing else in the repo constructs them, but this keeps the

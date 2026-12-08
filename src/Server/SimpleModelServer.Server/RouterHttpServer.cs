@@ -1,4 +1,4 @@
-using SimpleModelServer.Contracts.Configuration;
+using System.Reflection;using SimpleModelServer.Contracts.Configuration;
 using SimpleModelServer.Contracts.Models;
 using SimpleModelServer.Contracts.Utilities;
 using SimpleModelServer.Config.Configuration;
@@ -433,9 +433,16 @@ internal sealed partial class RouterHttpServer(
 	//    self-test suite below, so the self-test exercises the exact same body-construction
 	//    code a real client's request would run — not a separate reimplementation of it. ──
 
+	/// <summary>
+	///     The build's version, as the GET /api/version body and the tray read it. Taken from the assembly's informational version
+	///     (the release tag, without build metadata) so it matches the installer. Falls back to the assembly version.
+	/// </summary>
 	private static object BuildVersionBody()
 	{
-		return new { version = "0.1.0" };
+		var assembly = typeof(RouterHttpServer).Assembly;
+		var informational = assembly.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+		var version = informational is { Length: > 0 } ? informational.Split('+')[0] : assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+		return new { version };
 	}
 
 	private object BuildTagsBody()

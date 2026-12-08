@@ -183,7 +183,7 @@ if (options.Help)
                                                  apiKey: optional authentication key for remote providers
                         global.mdnsEnabled       Advertise router over mDNS (default true)
                         global.mdnsServiceName   Override advertised mDNS instance name
-                        global.draftMode         Draft usage: Preview, Cleanup, or Both
+                        global.draftMode         Draft usage: Preview, Cleanup, Both, None, or Verify
                         global.draftHandoffTimeoutMs  Draft handoff timeout in milliseconds
 
                       WORKSPACE INTEGRATION

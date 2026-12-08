@@ -247,6 +247,24 @@ internal sealed partial class AdminEndpointHandler
 			return;
 		}
 
+		if (agentSettingsFile is not null)
+		{
+			try
+			{
+				agentSettingsFile.SetField(agentName, fieldName, value);
+			}
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileNotFoundException)
+			{
+				LogAdminFailedConfigUpdate(logger, RouterHttpUtilities.RemoteAddress(context), settingPath, value, ex.Message);
+				await RouterHttpUtilities.WriteJsonAsync(context, 500, new
+				{
+					error = "persist_failed",
+					message = "The change was applied in memory but could not be saved to the config file."
+				});
+				return;
+			}
+		}
+
 		LogAdminConfigUpdated(logger, RouterHttpUtilities.RemoteAddress(context), settingPath, value, updateResult.RequiresRestart);
 
 		bool suggestGoldenSet = string.Equals(fieldName, "systemPrompt", StringComparison.OrdinalIgnoreCase);

@@ -108,6 +108,8 @@ public sealed partial class AppConfig
 		{
 			"CLEANUP" => Configuration.DraftMode.Cleanup,
 			"BOTH" => Configuration.DraftMode.Both,
+			"NONE" => Configuration.DraftMode.None,
+			"VERIFY" => Configuration.DraftMode.Verify,
 			_ => Configuration.DraftMode.Preview
 		};
 	}
