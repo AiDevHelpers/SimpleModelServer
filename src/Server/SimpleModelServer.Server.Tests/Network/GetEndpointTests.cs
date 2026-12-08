@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 
 using Xunit;
@@ -45,7 +46,7 @@ public sealed class GetEndpointTests
 	}
 
 	[Fact]
-	public async Task ApiVersion_ReturnsStaticVersion()
+	public async Task ApiVersion_ReturnsBuildVersion()
 	{
 		await using RouterTestFixture fixture = await RouterTestFixture.CreateAsync();
 
@@ -54,7 +55,11 @@ public sealed class GetEndpointTests
 		JsonDocument doc = JsonDocument.Parse(body);
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-		Assert.Equal("0.1.0", doc.RootElement.GetProperty("version").GetString());
+		// Same derivation as RouterHttpServer.BuildVersionBody: the assembly's informational version without build metadata.
+		string expected = typeof(RouterHttpServer).Assembly
+			.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()!
+			.InformationalVersion.Split('+')[0];
+		Assert.Equal(expected, doc.RootElement.GetProperty("version").GetString());
 	}
 
 	[Fact]
