@@ -108,8 +108,10 @@ New-Item -ItemType Directory -Force $staging, $distDir | Out-Null
 
 # ── Router / service payload (required) ──────────────────────────────────────────────
 $serverDir = Join-Path $staging "server"
+# The reported version (GET /api/version) is the informational version, so stamp the display version here. Otherwise it comes
+# from Nerdbank's version.json and does not match the release tag.
 Invoke-Native dotnet @("publish", $serverProj, "-c", $Configuration, "-r", "win-x64",
-    "--self-contained", "true", "-o", $serverDir)
+    "--self-contained", "true", "-p:InformationalVersion=$displayVersion", "-o", $serverDir)
 
 $defines = @(
     "/DMyAppVersion=$displayVersion",
